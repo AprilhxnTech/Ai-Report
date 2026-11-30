@@ -6,6 +6,44 @@ export const config = {
   }
 };
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const isOverloadedError = (status, message = '') => {
+  const msg = String(message).toLowerCase();
+  return (
+    status === 429 ||
+    status === 503 ||
+    msg.includes('high demand') ||
+    msg.includes('overloaded') ||
+    msg.includes('unavailable') ||
+    msg.includes('try again later')
+  );
+};
+
+async function callInteractionsModel(apiKey, modelName, inputs) {
+  const response = await fetch(
+    'https://generativelanguage.googleapis.com/v1beta/interactions',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey
+      },
+      body: JSON.stringify({
+        model: modelName,
+        input: inputs,
+        store: false,
+        generation_config: {
+          thinking_level: 'low'
+        }
+      })
+    }
+  );
+
+  const result = await response.json();
+  return { response, result };
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method tidak diizinkan.' });
@@ -92,41 +130,48 @@ Format JSON wajib:
   appendImage(stirerImage, 'GAMBAR 1: LAPORAN STIRER');
   appendImage(line2Image, 'GAMBAR 2: LAPORAN RHEOLOGY LINE 2A & 2B');
 
+  const modelsToTry = ['gemini-3.8-flash', 'gemini-3.8-flash-lite'];
+
   try {
-    const response = await fetch(
-      'https://generativelanguage.googleapis.com/v1beta/interactions',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey
-        },
-        body: JSON.stringify({
-          model: 'gemini-3.8-flash',
-          input: inputs,
-          store: false,
-          generation_config: {
-            thinking_level: 'low'
-          }
-        })
+    let lastErrorMessage = 'Gagal memproses gambar di Gemini API.';
+    let lastStatus = 500;
+
+    for (const modelName of modelsToTry) {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const { response, result } = await callInteractionsModel(apiKey, modelName, inputs);
+
+        if (response.ok) {
+          const outputs = Array.isArray(result?.outputs) ? result.outputs : [];
+          const textItem = [...outputs]
+            .reverse()
+            .find((item) => item?.type === 'text' && typeof item?.text === 'string');
+          const rawText = textItem?.text || result?.output?.text || '{}';
+          const cleanJson = rawText
+            .replace(/^```json\s*/i, '')
+            .replace(/```\s*$/i, '')
+            .trim();
+
+          const jsonMatch = cleanJson.match(/\{[\s\S]*\}/);
+          const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : cleanJson);
+          return res.status(200).json(parsed);
+        }
+
+        lastStatus = response.status;
+        lastErrorMessage = result?.error?.message || lastErrorMessage;
+
+        if (isOverloadedError(response.status, lastErrorMessage) && attempt < 2) {
+          await sleep(1200 * (attempt + 1));
+          continue;
+        }
+        break;
       }
-    );
 
-    const result = await response.json();
-
-    if (!response.ok) {
-      const msg = result?.error?.message || 'Gagal memproses gambar di Gemini API.';
-      return res.status(response.status).json({ error: msg });
+      if (!isOverloadedError(lastStatus, lastErrorMessage)) {
+        return res.status(lastStatus).json({ error: lastErrorMessage });
+      }
     }
 
-    const outputs = Array.isArray(result?.outputs) ? result.outputs : [];
-    const textItem = [...outputs].reverse().find((item) => item?.type === 'text' && typeof item?.text === 'string');
-    const rawText = textItem?.text || result?.output?.text || '{}';
-    const cleanJson = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
-
-    const jsonMatch = cleanJson.match(/\{[\s\S]*\}/);
-    const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : cleanJson);
-    return res.status(200).json(parsed);
+    return res.status(lastStatus || 503).json({ error: lastErrorMessage });
   } catch (err) {
     return res.status(500).json({ error: 'Terjadi kesalahan server saat membaca gambar: ' + err.message });
   }
