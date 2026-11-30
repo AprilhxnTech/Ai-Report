@@ -19,7 +19,6 @@ export default async function handler(req, res) {
     return res.status(401).json({ error: 'PIN akses salah. Hubungi admin tim.' });
   }
 
-  // Endpoint verifikasi PIN cepat saat user login di awal
   if (verifyOnly) {
     return res.status(200).json({ ok: true });
   }
@@ -96,7 +95,7 @@ Format JSON wajib:
 
   try {
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
