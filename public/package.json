@@ -1,0 +1,9 @@
+{
+  "name": "glazereport-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Konverter Laporan Rheology & Stirer Top Glaze",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

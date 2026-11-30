@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GlazeReport AI — Konverter Laporan Rheology Top Glaze</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --primary: #0f172a;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --success: #16a34a;
+      --warn-bg: #fef9c3;
+      --warn-border: #eab308;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; }
+    .container { max-width: 1120px; margin: 0 auto; padding: 16px; }
+    header {
+      background: var(--primary); color: #fff; padding: 16px 20px; border-radius: 12px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px;
+    }
+    header h1 { margin: 0; font-size: 1.2rem; }
+    header p { margin: 2px 0 0; font-size: 0.85rem; color: #cbd5e1; }
+    .badge-pin {
+      background: rgba(255,255,255,0.12); padding: 6px 12px; border-radius: 8px;
+      font-size: 0.8rem; display: flex; align-items: center; gap: 8px;
+    }
+    .btn {
+      border: none; border-radius: 8px; padding: 9px 14px; font-size: 0.88rem; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: 0.15s;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+    .btn-outline:hover { background: #f8fafc; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: #fee2e2; color: var(--danger); }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1.02rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+
+    .upload-box {
+      border: 2px dashed var(--border); border-radius: 10px; padding: 14px; text-align: center;
+      background: #f8fafc; display: flex; flex-direction: column; gap: 10px;
+    }
+    .upload-box img {
+      max-height: 210px; width: 100%; object-fit: contain; border-radius: 8px;
+      border: 1px solid var(--border); background: #fff;
+    }
+    .upload-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
+    label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+    input[type="text"], input[type="date"], input[type="number"], input[type="password"] {
+      width: 100%; padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.88rem;
+    }
+    input.warn-cell { background: var(--warn-bg); border-color: var(--warn-border); font-weight: 600; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { border: 1px solid var(--border); padding: 6px; text-align: center; }
+    th { background: #f1f5f9; font-weight: 600; white-space: nowrap; }
+    td input { min-width: 68px; text-align: center; padding: 5px; }
+
+    .output-box {
+      background: #0f172a; color: #f8fafc; font-family: "Courier New", Courier, monospace;
+      font-size: 0.85rem; padding: 14px; border-radius: 10px; white-space: pre-wrap;
+      min-height: 320px; border: 1px solid #334155;
+    }
+    .status-bar {
+      padding: 10px 14px; border-radius: 8px; font-size: 0.86rem; margin-top: 10px; display: none;
+    }
+    .status-info { display: block; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+    .status-err { display: block; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    .status-ok { display: block; background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+
+    /* Modal PIN & Kamera */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.78);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.active { display: flex; }
+    .modal-card {
+      background: #fff; border-radius: 12px; padding: 20px; width: 100%; max-width: 440px;
+      box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);
+    }
+    video { width: 100%; border-radius: 8px; background: #000; max-height: 320px; object-fit: cover; }
+
+    footer {
+      text-align: center; padding: 20px 12px 28px; color: var(--muted); font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>GlazeReport AI — Top Glaze</h1>
+        <p>Konverter Foto Laporan Stirer & Rheology Line 2A + 2B</p>
+      </div>
+      <div class="badge-pin">
+        <span id="pinIndicator">PIN: Terkunci</span>
+        <button class="btn btn-outline btn-sm" onclick="openPinModal()">Ganti PIN</button>
+      </div>
+    </header>
+
+    <!-- STEP 1: UPLOAD 2 FOTO -->
+    <div class="card">
+      <h2>
+        <span>1. Ambil / Unggah Foto Laporan (Maks. 2 Foto)</span>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-outline btn-sm" onclick="loadSampleData()">Muat Contoh Data</button>
+          <button class="btn btn-outline btn-sm" onclick="resetAll()">Reset</button>
+        </div>
+      </h2>
+      <div class="grid-2">
+        <!-- Foto 1: Stirer -->
+        <div class="upload-box">
+          <strong>Foto 1: Laporan Tangki Stirer</strong>
+          <img id="previewStirer" alt="Preview Stirer" style="display:none;" />
+          <div id="placeholderStirer" style="color:var(--muted); font-size:0.83rem; padding:18px 0;">
+            Belum ada foto Stirer
+          </div>
+          <div class="upload-actions">
+            <button type="button" class="btn btn-outline btn-sm" onclick="openCamera('stirer')">📷 Kamera</button>
+            <label class="btn btn-outline btn-sm" style="margin:0; color:var(--text);">
+              🖼️ Galeri
+              <input type="file" accept="image/*" hidden onchange="handleFileSelect(event, 'stirer')" />
+            </label>
+            <button type="button" class="btn btn-danger btn-sm" id="clearStirer" style="display:none;" onclick="clearPhoto('stirer')">Hapus</button>
+          </div>
+        </div>
+
+        <!-- Foto 2: Line 2A + 2B -->
+        <div class="upload-box">
+          <strong>Foto 2: Laporan Penuh Line 2A + 2B</strong>
+          <img id="previewLine2" alt="Preview Line 2A+2B" style="display:none;" />
+          <div id="placeholderLine2" style="color:var(--muted); font-size:0.83rem; padding:18px 0;">
+            Belum ada foto Line 2A + 2B
+          </div>
+          <div class="upload-actions">
+            <button type="button" class="btn btn-outline btn-sm" onclick="openCamera('line2')">📷 Kamera</button>
+            <label class="btn btn-outline btn-sm" style="margin:0; color:var(--text);">
+              🖼️ Galeri
+              <input type="file" accept="image/*" hidden onchange="handleFileSelect(event, 'line2')" />
+            </label>
+            <button type="button" class="btn btn-danger btn-sm" id="clearLine2" style="display:none;" onclick="clearPhoto('line2')">Hapus</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+        <button id="btnExtract" class="btn btn-primary" onclick="extractReports()">
+          ✨ Ekstrak Data dari Foto
+        </button>
+        <span style="font-size:0.8rem; color:var(--muted);">
+          Otomatis dikompres sebelum dikirim agar cepat & hemat kuota.
+        </span>
+      </div>
+      <div id="statusBar" class="status-bar"></div>
+    </div>
+
+    <!-- STEP 2: METADATA & VERIFIKASI -->
+    <div class="card">
+      <h2>2. Verifikasi & Koreksi Data</h2>
+      <div class="grid-3" style="margin-bottom:14px;">
+        <div>
+          <label>Tanggal Laporan</label>
+          <input type="date" id="metaDate" oninput="renderReport()" />
+        </div>
+        <div>
+          <label>Grup</label>
+          <input type="text" id="metaGroup" placeholder="A" value="A" oninput="renderReport()" />
+        </div>
+        <div>
+          <label>Shift</label>
+          <input type="text" id="metaShift" placeholder="-" value="-" oninput="renderReport()" />
+        </div>
+      </div>
+
+      <!-- Tabel Stirer -->
+      <div style="margin-bottom:16px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <strong>Data Tangki Stirer (Line 2)</strong>
+          <button class="btn btn-outline btn-sm" onclick="addStirerRow()">+ Baris Stirer</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Stirer No</th>
+                <th>Kode Material</th>
+                <th>Density 1</th>
+                <th>Density 2</th>
+                <th>Viscosity 1 (s)</th>
+                <th>Viscosity 2 (s)</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="stirerTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tabel Line 2A -->
+      <div style="margin-bottom:16px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <strong>Rheology Aplikasi — Line 2A</strong>
+          <button class="btn btn-outline btn-sm" onclick="addLineRow('line2A')">+ Baris 2A</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Water Spray</th>
+                <th>Density</th>
+                <th>Viscosity (s)</th>
+                <th>Gramasi Luar</th>
+                <th>Gramasi Tengah</th>
+                <th>Gramasi Dalam</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="line2ATbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tabel Line 2B -->
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <strong>Rheology Aplikasi — Line 2B</strong>
+          <button class="btn btn-outline btn-sm" onclick="addLineRow('line2B')">+ Baris 2B</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Water Spray</th>
+                <th>Density</th>
+                <th>Viscosity (s)</th>
+                <th>Gramasi Luar</th>
+                <th>Gramasi Tengah</th>
+                <th>Gramasi Dalam</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="line2BTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 3: HASIL LAPORAN SIAP SALIN -->
+    <div class="card">
+      <h2>
+        <span>3. Hasil Laporan Siap Kirim</span>
+        <button class="btn btn-success" onclick="copyReport()">📋 Salin Laporan</button>
+      </h2>
+      <div id="reportOutput" class="output-box"></div>
+    </div>
+
+    <footer>
+      &copy; <span id="copyrightYear"></span> GlazeReport AI &mdash; Sistem Otomasi Laporan Rheology Top Glaze. Hak Cipta Dilindungi.
+    </footer>
+  </div>
+
+  <!-- MODAL PIN -->
+  <div id="pinModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h3 style="margin-top:0;">Masukkan PIN Akses Tim</h3>
+      <p style="font-size:0.86rem; color:var(--muted);">
+        PIN diverifikasi server dan hanya perlu dimasukkan sekali di perangkat ini.
+      </p>
+      <input type="password" id="pinInput" placeholder="Masukkan PIN..." onkeydown="if(event.key==='Enter') verifyAndSavePin()" />
+      <p id="pinError" style="color:var(--danger); font-size:0.82rem; margin:6px 0 0; display:none;"></p>
+      <div style="margin-top:14px; display:flex; justify-content:flex-end; gap:8px;">
+        <button id="btnSavePin" class="btn btn-primary" onclick="verifyAndSavePin()">Verifikasi & Masuk</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL KAMERA -->
+  <div id="cameraModal" class="modal-backdrop">
+    <div class="modal-card" style="max-width:520px;">
+      <h3 style="margin-top:0;">Ambil Foto Laporan</h3>
+      <video id="cameraVideo" autoplay playsinline></video>
+      <canvas id="cameraCanvas" style="display:none;"></canvas>
+      <div style="margin-top:12px; display:flex; justify-content:space-between; gap:8px;">
+        <button class="btn btn-outline" onclick="closeCamera()">Batal</button>
+        <button class="btn btn-primary" onclick="capturePhoto()">📸 Jepret Foto</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.getElementById('copyrightYear').textContent = new Date().getFullYear();
+
+    const state = {
+      pin: localStorage.getItem('glaze_pin') || '',
+      images: { stirer: null, line2: null },
+      stirers: [],
+      line2A: [],
+      line2B: []
+    };
+
+    let activeCameraTarget = null;
+    let mediaStream = null;
+
+    function updatePinUI() {
+      const ind = document.getElementById('pinIndicator');
+      if (state.pin) {
+        ind.textContent = 'PIN: Aktif ✓';
+      } else {
+        ind.textContent = 'PIN: Terkunci';
+        openPinModal();
+      }
+    }
+
+    function openPinModal() {
+      document.getElementById('pinError').style.display = 'none';
+      document.getElementById('pinInput').value = state.pin;
+      document.getElementById('pinModal').classList.add('active');
+    }
+
+    async function verifyAndSavePin() {
+      const val = document.getElementById('pinInput').value.trim();
+      const errEl = document.getElementById('pinError');
+      const btn = document.getElementById('btnSavePin');
+      if (!val) {
+        errEl.textContent = 'PIN tidak boleh kosong.';
+        errEl.style.display = 'block';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Memeriksa...';
+      errEl.style.display = 'none';
+
+      try {
+        const res = await fetch('/api/extract', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pin: val, verifyOnly: true })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || 'PIN tidak valid.');
+        }
+        state.pin = val;
+        localStorage.setItem('glaze_pin', val);
+        document.getElementById('pinModal').classList.remove('active');
+        updatePinUI();
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Verifikasi & Masuk';
+      }
+    }
+
+    function setStatus(msg, type = 'info') {
+      const el = document.getElementById('statusBar');
+      el.textContent = msg;
+      el.className = 'status-bar status-' + type;
+    }
+
+    function compressImage(fileOrDataUrl, maxWidth = 1400, quality = 0.82) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          let { width, height } = img;
+          if (width > maxWidth) {
+            height = Math.round((height * maxWidth) / width);
+            width = maxWidth;
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        if (typeof fileOrDataUrl === 'string') {
+          img.src = fileOrDataUrl;
+        } else {
+          const reader = new FileReader();
+          reader.onload = (e) => (img.src = e.target.result);
+          reader.readAsDataURL(fileOrDataUrl);
+        }
+      });
+    }
+
+    async function handleFileSelect(event, target) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const compressed = await compressImage(file);
+      setPhoto(target, compressed);
+      event.target.value = '';
+    }
+
+    function setPhoto(target, dataUrl) {
+      state.images[target] = dataUrl;
+      const isStirer = target === 'stirer';
+      const prev = document.getElementById(isStirer ? 'previewStirer' : 'previewLine2');
+      const ph = document.getElementById(isStirer ? 'placeholderStirer' : 'placeholderLine2');
+      const clr = document.getElementById(isStirer ? 'clearStirer' : 'clearLine2');
+      prev.src = dataUrl;
+      prev.style.display = 'block';
+      ph.style.display = 'none';
+      clr.style.display = 'inline-flex';
+    }
+
+    function clearPhoto(target) {
+      state.images[target] = null;
+      const isStirer = target === 'stirer';
+      const prev = document.getElementById(isStirer ? 'previewStirer' : 'previewLine2');
+      const ph = document.getElementById(isStirer ? 'placeholderStirer' : 'placeholderLine2');
+      const clr = document.getElementById(isStirer ? 'clearStirer' : 'clearLine2');
+      prev.src = '';
+      prev.style.display = 'none';
+      ph.style.display = 'block';
+      clr.style.display = 'none';
+    }
+
+    function resetAll() {
+      clearPhoto('stirer');
+      clearPhoto('line2');
+      state.stirers = [];
+      state.line2A = [];
+      state.line2B = [];
+      renderTables();
+      renderReport();
+      document.getElementById('statusBar').className = 'status-bar';
+    }
+
+    async function openCamera(target) {
+      activeCameraTarget = target;
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false
+        });
+        const video = document.getElementById('cameraVideo');
+        video.srcObject = mediaStream;
+        document.getElementById('cameraModal').classList.add('active');
+      } catch (err) {
+        alert('Kamera langsung tidak tersedia di browser ini. Silakan gunakan tombol Galeri.');
+      }
+    }
+
+    function closeCamera() {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((t) => t.stop());
+        mediaStream = null;
+      }
+      document.getElementById('cameraModal').classList.remove('active');
+    }
+
+    async function capturePhoto() {
+      const video = document.getElementById('cameraVideo');
+      const canvas = document.getElementById('cameraCanvas');
+      canvas.width = video.videoWidth || 1280;
+      canvas.height = video.videoHeight || 720;
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+      const rawUrl = canvas.toDataURL('image/jpeg', 0.9);
+      const compressed = await compressImage(rawUrl);
+      setPhoto(activeCameraTarget, compressed);
+      closeCamera();
+    }
+
+    async function extractReports() {
+      if (!state.pin) {
+        openPinModal();
+        return;
+      }
+      if (!state.images.stirer && !state.images.line2) {
+        setStatus('Unggah minimal 1 foto laporan terlebih dahulu.', 'err');
+        return;
+      }
+
+      const btn = document.getElementById('btnExtract');
+      btn.disabled = true;
+      btn.textContent = '⏳ Membaca tulisan tangan...';
+      setStatus('Mengirim foto ke server AI, mohon tunggu beberapa detik...', 'info');
+
+      try {
+        const res = await fetch('/api/extract', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            pin: state.pin,
+            stirerImage: state.images.stirer,
+            line2Image: state.images.line2
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          if (res.status === 401) {
+            state.pin = '';
+            localStorage.removeItem('glaze_pin');
+            updatePinUI();
+          }
+          throw new Error(data.error || 'Gagal mengekstrak data.');
+        }
+
+        if (data.meta?.date) document.getElementById('metaDate').value = data.meta.date;
+        if (data.meta?.group) document.getElementById('metaGroup').value = data.meta.group;
+        if (data.meta?.shift) document.getElementById('metaShift').value = data.meta.shift;
+
+        state.stirers = [];
+        (data.stirers || []).forEach((s) => {
+          (s.readings || []).forEach((r) => {
+            state.stirers.push({
+              stirerNo: s.stirerNo || '',
+              materialCode: s.materialCode || 'ZN-P001',
+              density1: r.density1 ?? '',
+              density2: r.density2 ?? '',
+              flow1: r.flow1 ?? '',
+              flow2: r.flow2 ?? ''
+            });
+          });
+        });
+
+        state.line2A = (data.line2A || []).map((r) => ({ ...r }));
+        state.line2B = (data.line2B || []).map((r) => ({ ...r }));
+
+        renderTables();
+        renderReport();
+        setStatus('Ekstraksi selesai! Periksa sel yang disorot kuning jika ada.', 'ok');
+      } catch (err) {
+        setStatus(err.message, 'err');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✨ Ekstrak Data dari Foto';
+      }
+    }
+
+    function addStirerRow() {
+      state.stirers.push({ stirerNo: '2', materialCode: 'ZN-P001', density1: '', density2: '', flow1: '', flow2: '' });
+      renderTables();
+    }
+
+    function addLineRow(lineKey) {
+      state[lineKey].push({ waterSpray: '', density: '', viscosity: '', gramasiLuar: '', gramasiTengah: '', gramasiDalam: '' });
+      renderTables();
+    }
+
+    function updateStirer(idx, field, val) {
+      state.stirers[idx][field] = val;
+      renderReport();
+    }
+
+    function updateLine(lineKey, idx, field, val) {
+      state[lineKey][idx][field] = val;
+      renderReport();
+    }
+
+    function removeRow(arrName, idx) {
+      state[arrName].splice(idx, 1);
+      renderTables();
+      renderReport();
+    }
+
+    function isWarn(field, val) {
+      const num = parseFloat(val);
+      if (isNaN(num)) return false;
+      if (field === 'density' && (num < 180 || num > 205)) return true;
+      if (field === 'viscosity' && (num < 20 || num > 60)) return true;
+      if (field.startsWith('gramasi') && (num < 40 || num > 65)) return true;
+      if (field === 'waterSpray' && (num < 0.5 || num > 3.5)) return true;
+      return false;
+    }
+
+    function renderTables() {
+      const sBody = document.getElementById('stirerTbody');
+      sBody.innerHTML = state.stirers.map((r, i) => `
+        <tr>
+          <td><input type="text" value="${r.stirerNo}" oninput="updateStirer(${i},'stirerNo',this.value)"></td>
+          <td><input type="text" value="${r.materialCode}" oninput="updateStirer(${i},'materialCode',this.value)"></td>
+          <td><input type="number" step="any" value="${r.density1}" oninput="updateStirer(${i},'density1',this.value)"></td>
+          <td><input type="number" step="any" value="${r.density2}" oninput="updateStirer(${i},'density2',this.value)"></td>
+          <td><input type="number" step="any" value="${r.flow1}" oninput="updateStirer(${i},'flow1',this.value)"></td>
+          <td><input type="number" step="any" value="${r.flow2}" oninput="updateStirer(${i},'flow2',this.value)"></td>
+          <td><button class="btn btn-danger btn-sm" onclick="removeRow('stirers',${i})">✕</button></td>
+        </tr>
+      `).join('');
+
+      ['line2A', 'line2B'].forEach((key) => {
+        const tbody = document.getElementById(key + 'Tbody');
+        tbody.innerHTML = state[key].map((r, i) => `
+          <tr>
+            <td>${i + 1}</td>
+            <td><input class="${isWarn('waterSpray', r.waterSpray) ? 'warn-cell' : ''}" type="number" step="any" value="${r.waterSpray ?? ''}" oninput="updateLine('${key}',${i},'waterSpray',this.value)"></td>
+            <td><input class="${isWarn('density', r.density) ? 'warn-cell' : ''}" type="number" step="any" value="${r.density ?? ''}" oninput="updateLine('${key}',${i},'density',this.value)"></td>
+            <td><input class="${isWarn('viscosity', r.viscosity) ? 'warn-cell' : ''}" type="number" step="any" value="${r.viscosity ?? ''}" oninput="updateLine('${key}',${i},'viscosity',this.value)"></td>
+            <td><input class="${isWarn('gramasiLuar', r.gramasiLuar) ? 'warn-cell' : ''}" type="number" step="any" value="${r.gramasiLuar ?? ''}" oninput="updateLine('${key}',${i},'gramasiLuar',this.value)"></td>
+            <td><input class="${isWarn('gramasiTengah', r.gramasiTengah) ? 'warn-cell' : ''}" type="number" step="any" value="${r.gramasiTengah ?? ''}" oninput="updateLine('${key}',${i},'gramasiTengah',this.value)"></td>
+            <td><input class="${isWarn('gramasiDalam', r.gramasiDalam) ? 'warn-cell' : ''}" type="number" step="any" value="${r.gramasiDalam ?? ''}" oninput="updateLine('${key}',${i},'gramasiDalam',this.value)"></td>
+            <td><button class="btn btn-danger btn-sm" onclick="removeRow('${key}',${i})">✕</button></td>
+          </tr>
+        `).join('');
+      });
+    }
+
+    function avg(arr) {
+      const nums = arr.map((v) => parseFloat(v)).filter((n) => !isNaN(n));
+      if (!nums.length) return null;
+      return nums.reduce((a, b) => a + b, 0) / nums.length;
+    }
+
+    function formatViscosity(sec) {
+      if (sec === null || isNaN(sec)) return '-';
+      if (sec >= 60) {
+        const mins = Math.floor(sec / 60);
+        const rem = (sec % 60).toFixed(2);
+        return `${mins} min ${rem} s`;
+      }
+      return `${sec.toFixed(2)} s`;
+    }
+
+    function formatIndoDate(dateStr) {
+      if (!dateStr) return '-';
+      const d = new Date(dateStr + 'T00:00:00');
+      if (isNaN(d.getTime())) return dateStr;
+      const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const yyyy = d.getFullYear();
+      return `${days[d.getDay()]}, ${dd}/${mm}/${yyyy}`;
+    }
+
+    function computeLineBlock(rows) {
+      if (!rows || !rows.length) {
+        return { density: '-', viscosity: '-', gramasi: '-', gramasi4: '-', water: '-' };
+      }
+      const dAvg = avg(rows.map((r) => r.density));
+      const vAvg = avg(rows.map((r) => r.viscosity));
+      const gL = avg(rows.map((r) => r.gramasiLuar));
+      const gT = avg(rows.map((r) => r.gramasiTengah));
+      const gD = avg(rows.map((r) => r.gramasiDalam));
+      const wAvg = avg(rows.map((r) => r.waterSpray));
+
+      const hasGram = gL !== null && gT !== null && gD !== null;
+      return {
+        density: dAvg !== null ? `${dAvg.toFixed(1)} g` : '-',
+        viscosity: formatViscosity(vAvg),
+        gramasi: hasGram ? `${gL.toFixed(1)} g/${gT.toFixed(1)} g/${gD.toFixed(1)} g` : '-',
+        gramasi4: hasGram ? `${(gL * 4).toFixed(1)} g/${(gT * 4).toFixed(1)} g/${(gD * 4).toFixed(1)} g` : '-',
+        water: wAvg !== null ? `${wAvg.toFixed(2)} g` : '-'
+      };
+    }
+
+    function renderReport() {
+      const dateFormatted = formatIndoDate(document.getElementById('metaDate').value);
+      const group = document.getElementById('metaGroup').value || '-';
+      const shift = document.getElementById('metaShift').value || '-';
+
+      const grouped = {};
+      state.stirers.forEach((row) => {
+        const key = `${row.stirerNo || '-'}|${row.materialCode || 'ZN-P001'}`;
+        if (!grouped[key]) grouped[key] = [];
+        grouped[key].push(row);
+      });
+
+      const stirerKeys = Object.keys(grouped);
+      let stirerSection = '';
+      if (!stirerKeys.length) {
+        stirerSection = `Stirer no : -\nDensity : -\nViscosity : -`;
+      } else {
+        stirerSection = stirerKeys.map((k) => {
+          const [no, code] = k.split('|');
+          const rows = grouped[k];
+          const d1 = avg(rows.map((r) => r.density1));
+          const d2 = avg(rows.map((r) => r.density2));
+          const f1 = avg(rows.map((r) => r.flow1));
+          const f2 = avg(rows.map((r) => r.flow2));
+          const dText = (d1 !== null || d2 !== null)
+            ? `${d1 !== null ? d1.toFixed(1) + 'g' : '-'}/${d2 !== null ? d2.toFixed(1) + 'g' : '-'}`
+            : '-';
+          const vText = (f1 !== null || f2 !== null)
+            ? `${formatViscosity(f1)}/${formatViscosity(f2)}`
+            : '-';
+          return `Stirer no : ${no} /${code}\nDensity : ${dText}\nViscosity : ${vText}`;
+        }).join('\n\n');
+      }
+
+      const l2a = computeLineBlock(state.line2A);
+      const l2b = computeLineBlock(state.line2B);
+
+      const text = `*STANDAR APLIKASI TOP GLAZE*
+Tanggal : ${dateFormatted}
+Grup : ${group}
+Shift : ${shift}
+
+*LINE 1*
+*PENGGUNAAN TANGKI STIRER & RHEOLOGY*
+Stirer 1
+ • Density      : -
+ • Viscosity   : -
+Stirer 2
+ • Density      : -
+ • Viscosity   : -
+
+*RHEOLOGY APLIKASI*
+Line 1A
+     • Density            : -
+     • Viscosity         : -
+     • Gramasi (*4)   : -
+     • Water Spray    : -
+Line 1B
+     • Density            : -
+     • Viscosity         : -
+     • Gramasi (*4)   : -
+     • Water Spray    : -
+
+*LINE 2*
+*PENGGUNAAN TANGKI STIRER & RHEOLOGY*
+${stirerSection}
+
+*RHEOLOGY APLIKASI*
+Line 2A
+     • Density            : ${l2a.density}
+     • Viscosity         : ${l2a.viscosity}
+     • Gramasi            : ${l2a.gramasi}
+     • Gramasi (*4)   : ${l2a.gramasi4}
+     • Water Spray    : ${l2a.water}
+Line 2B
+     • Density            : ${l2b.density}
+     • Viscosity         : ${l2b.viscosity}
+     • Gramasi            : ${l2b.gramasi}
+     • Gramasi (*4)   : ${l2b.gramasi4}
+     • Water Spray    : ${l2b.water}`;
+
+      document.getElementById('reportOutput').textContent = text;
+    }
+
+    async function copyReport() {
+      const text = document.getElementById('reportOutput').textContent;
+      await navigator.clipboard.writeText(text);
+      setStatus('Laporan berhasil disalin ke clipboard!', 'ok');
+    }
+
+    function loadSampleData() {
+      document.getElementById('metaDate').value = '2026-11-29';
+      document.getElementById('metaGroup').value = 'A';
+      document.getElementById('metaShift').value = '-';
+      state.stirers = [
+        { stirerNo: '2', materialCode: 'ZN-P001', density1: 193.9, density2: 191.4, flow1: 68.79, flow2: 41.30 },
+        { stirerNo: '3', materialCode: 'ZN-P001', density1: 194.2, density2: 190.4, flow1: 88.16, flow2: 38.96 }
+      ];
+      state.line2A = [
+        { waterSpray: 1.7, density: 189.8, viscosity: 31.11, gramasiLuar: 52.6, gramasiTengah: 52.1, gramasiDalam: 52.3 },
+        { waterSpray: 2.0, density: 190.3, viscosity: 31.41, gramasiLuar: 52.8, gramasiTengah: 52.4, gramasiDalam: 52.4 },
+        { waterSpray: 1.3, density: 191.0, viscosity: 31.75, gramasiLuar: 52.0, gramasiTengah: 51.8, gramasiDalam: 52.0 },
+        { waterSpray: 1.5, density: 191.1, viscosity: 31.80, gramasiLuar: 52.3, gramasiTengah: 52.1, gramasiDalam: 52.1 },
+        { waterSpray: 1.5, density: 190.2, viscosity: 31.29, gramasiLuar: 50.7, gramasiTengah: 50.2, gramasiDalam: 50.4 },
+        { waterSpray: 1.4, density: 189.7, viscosity: 30.83, gramasiLuar: 50.3, gramasiTengah: 50.0, gramasiDalam: 50.4 },
+        { waterSpray: 1.4, density: 189.1, viscosity: 30.21, gramasiLuar: 50.4, gramasiTengah: 50.0, gramasiDalam: 50.4 },
+        { waterSpray: 1.2, density: 189.1, viscosity: 30.35, gramasiLuar: 50.4, gramasiTengah: 49.8, gramasiDalam: 50.0 },
+        { waterSpray: 1.3, density: 189.0, viscosity: 30.29, gramasiLuar: 50.6, gramasiTengah: 50.1, gramasiDalam: 50.3 },
+        { waterSpray: 1.5, density: 189.7, viscosity: 30.31, gramasiLuar: 49.9, gramasiTengah: 50.1, gramasiDalam: 50.0 },
+        { waterSpray: 1.2, density: 188.8, viscosity: 31.13, gramasiLuar: 50.1, gramasiTengah: 49.9, gramasiDalam: 50.4 },
+        { waterSpray: 1.4, density: 189.1, viscosity: 31.29, gramasiLuar: 50.3, gramasiTengah: 49.9, gramasiDalam: 50.2 }
+      ];
+      state.line2B = [
+        { waterSpray: 1.4, density: 190.0, viscosity: 30.79, gramasiLuar: 48.5, gramasiTengah: 48.3, gramasiDalam: 48.4 },
+        { waterSpray: 1.4, density: 190.5, viscosity: 31.67, gramasiLuar: 48.5, gramasiTengah: 48.2, gramasiDalam: 48.4 },
+        { waterSpray: 1.3, density: 190.5, viscosity: 31.81, gramasiLuar: 48.2, gramasiTengah: 47.9, gramasiDalam: 48.0 },
+        { waterSpray: 1.4, density: 191.3, viscosity: 31.87, gramasiLuar: 48.2, gramasiTengah: 48.0, gramasiDalam: 48.3 },
+        { waterSpray: 1.1, density: 189.9, viscosity: 30.85, gramasiLuar: 48.2, gramasiTengah: 48.0, gramasiDalam: 48.6 },
+        { waterSpray: 1.2, density: 189.8, viscosity: 30.88, gramasiLuar: 48.5, gramasiTengah: 48.3, gramasiDalam: 48.4 },
+        { waterSpray: 1.1, density: 188.8, viscosity: 30.45, gramasiLuar: 48.8, gramasiTengah: 48.6, gramasiDalam: 48.6 },
+        { waterSpray: 1.1, density: 189.0, viscosity: 30.70, gramasiLuar: 48.7, gramasiTengah: 48.1, gramasiDalam: 48.5 },
+        { waterSpray: 1.2, density: 189.2, viscosity: 30.59, gramasiLuar: 48.6, gramasiTengah: 48.0, gramasiDalam: 48.3 },
+        { waterSpray: 1.5, density: 189.1, viscosity: 30.60, gramasiLuar: 48.1, gramasiTengah: 47.9, gramasiDalam: 48.2 },
+        { waterSpray: 1.4, density: 188.9, viscosity: 31.32, gramasiLuar: 48.5, gramasiTengah: 47.9, gramasiDalam: 48.4 },
+        { waterSpray: 1.3, density: 188.8, viscosity: 31.20, gramasiLuar: 48.6, gramasiTengah: 48.1, gramasiDalam: 48.3 }
+      ];
+      renderTables();
+      renderReport();
+      setStatus('Contoh data dimuat. Coba ubah angka di tabel untuk melihat perubahan langsung.', 'info');
+    }
+
+    updatePinUI();
+    renderTables();
+    renderReport();
+  </script>
+</body>
+</html>
